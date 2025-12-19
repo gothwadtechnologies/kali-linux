@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kali Linux Dummy Environment (Educational)</title>
+    <style>
+        /* --- CSS STYLING --- */
+        :root {
+            --bg-color: #0a0a0a;
+            --terminal-bg: rgba(16, 16, 16, 0.95);
+            --kali-blue: #2a6699;
+            --kali-grey: #2d2d2d;
+            --text-color: #e0e0e0;
+            --terminal-green: #00ff33;
+            --accent: #1e88e5;
+        }
+
+        * { box-sizing: border-box; user-select: none; }
+        body { margin: 0; padding: 0; background-color: #000; font-family: 'Courier New', monospace; overflow: hidden; height: 100vh; color: var(--text-color); }
+
+        /* BOOT SCREEN */
+        #boot-screen {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: #000; z-index: 9999; padding: 20px; font-size: 14px;
+            color: #aaa; display: flex; flex-direction: column; justify-content: flex-end;
+        }
+        .boot-log { color: var(--terminal-green); }
+        .boot-error { color: red; }
+
+        /* DESKTOP */
+        #desktop {
+            display: none; width: 100%; height: 100%;
+            background: radial-gradient(circle at center, #1b2838 0%, #000000 100%);
+            position: relative;
+        }
+        
+        /* WALLPAPER LOGO */
+        .bg-logo {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            font-size: 20vw; font-weight: bold; opacity: 0.05; pointer-events: none;
+            color: #fff; font-family: sans-serif;
+        }
+
+        /* TOP BAR */
+        #top-bar {
+            height: 28px; background: #111; border-bottom: 1px solid #333;
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 0 10px; font-size: 12px; font-family: sans-serif;
+        }
+        .top-menu span { margin-right: 15px; cursor: pointer; }
+        .top-menu span:hover { color: var(--accent); }
+
+        /* SIDE DOCK */
+        #dock {
+            position: absolute; left: 0; top: 28px; bottom: 0; width: 50px;
+            background: rgba(0,0,0,0.8); border-right: 1px solid #333;
+            display: flex; flex-direction: column; align-items: center; padding-top: 10px;
+        }
+        .dock-icon {
+            width: 36px; height: 36px; margin-bottom: 10px; border-radius: 5px;
+            background: #333; display: flex; justify-content: center; align-items: center;
+            cursor: pointer; transition: 0.2s; font-size: 20px;
+        }
+        .dock-icon:hover { background: var(--accent); transform: scale(1.1); }
+
+        /* WINDOWS */
+        .window {
+            position: absolute; background: #1a1a1a; border: 1px solid #444;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5); border-radius: 4px;
+            display: flex; flex-direction: column; min-width: 400px; min-height: 300px;
+            top: 50px; left: 100px; resize: both; overflow: hidden;
+        }
+        .window-header {
+            background: #252525; padding: 5px 10px; height: 30px;
+            display: flex; justify-content: space-between; align-items: center;
+            cursor: grab; border-bottom: 1px solid #333;
+        }
+        .window-title { font-size: 12px; font-weight: bold; font-family: sans-serif; }
+        .window-controls span {
+            display: inline-block; width: 12px; height: 12px; border-radius: 50%;
+            margin-left: 5px; cursor: pointer;
+        }
+        .btn-close { background: #ff5f56; }
+        .btn-min { background: #ffbd2e; }
+        .btn-max { background: #27c93f; }
+
+        .window-content {
+            flex: 1; overflow: auto; position: relative;
+            background: #0f0f0f; color: #ccc; font-family: 'Courier New', monospace; padding: 5px;
+        }
+
+        /* TERMINAL SPECIFIC */
+        .terminal-text { font-size: 14px; line-height: 1.4; }
+        .prompt { color: var(--terminal-green); font-weight: bold; }
+        .path { color: #3b8eea; font-weight: bold; }
+        .input-line { display: flex; }
+        input.cmd-input {
+            background: transparent; border: none; color: #fff;
+            font-family: 'Courier New', monospace; font-size: 14px;
+            flex: 1; outline: none; margin-left: 5px;
+        }
+
+        /* MATRIX CANVAS */
+        canvas { display: block; width: 100%; height: 100%; }
+        
+        /* SCROLL BARS */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #111; }
+        ::-webkit-scrollbar-thumb { background: #444; border-radius: 4px; }
+    </style>
+</head>
+<body>
+
+    <!-- BOOT SCREEN -->
+    <div id="boot-screen">
+        <div id="boot-text"></div>
+    </div>
+
+    <!-- DESKTOP ENVIRONMENT -->
+    <div id="desktop">
+        <div class="bg-logo">KALI</div>
+        
+        <!-- Top Bar -->
+        <div id="top-bar">
+            <div class="top-menu">
+                <span style="font-weight:bold;">Applications</span>
+                <span>Places</span>
+                <span>System</span>
+            </div>
+            <div id="clock">12:00 PM</div>
+        </div>
+
+        <!-- Side Dock -->
+        <div id="dock">
+            <div class="dock-icon" title="Terminal" onclick="openTerminal()">💻</div>
+            <div class="dock-icon" title="Browser" onclick="openBrowser()">🌐</div>
+            <div class="dock-icon" title="File Manager" onclick="openWindow('File System', '<h3>/root</h3><br><ul><li>📄 secret_passwords.txt</li><li>📁 Downloads</li><li>📁 Exploits</li></ul>')">📁</div>
+            <div class="dock-icon" title="Matrix Mode" onclick="openMatrix()">🕶️</div>
+            <div class="dock-icon" title="System Monitor" onclick="openSysMon()">📊</div>
+        </div>
+
+        <!-- Window Container (Windows added here by JS) -->
+        <div id="window-area"></div>
+    </div>
+
+    <script>
+        /* --- JAVASCRIPT LOGIC --- */
+
+        // 1. BOOT SEQUENCE SIMULATION
+        const bootText = document.getElementById('boot-text');
+        const bootScreen = document.getElementById('boot-screen');
+        const desktop = document.getElementById('desktop');
+        
+        const bootMessages = [
+            "[ OK ] Started GNOME Display Manager.",
+            "[ OK ] Started Service Networking.",
+            "[ OK ] Reached target Network.",
+            "Starting Permit User Sessions...",
+            "[ OK ] Started Permit User Sessions.",
+            "[ OK ] Started Getty on tty1.",
+            "[ OK ] Found Drive /dev/sda1 (512GB SSD).",
+            "Loading kernel modules...",
+            "Encrypting swap partition...",
+            "[ OK ] Reached target Graphical Interface.",
+            "Initializing Kali Linux Environment..."
+        ];
+
+        let bootIndex = 0;
+        
+        function runBoot() {
+            if (bootIndex < bootMessages.length) {
+                const p = document.createElement('div');
+                p.textContent = (Math.random() > 0.9 ? "[WARN] " : "") + bootMessages[bootIndex];
+                if(p.textContent.includes("WARN")) p.className = "boot-error";
+                else p.className = "boot-log";
+                bootText.appendChild(p);
+                bootIndex++;
+                setTimeout(runBoot, Math.random() * 300 + 100);
+            } else {
+                setTimeout(() => {
+                    bootScreen.style.display = 'none';
+                    desktop.style.display = 'block';
+                    openTerminal(); // Auto open terminal
+                    updateClock();
+                }, 1000);
+            }
+        }
+        runBoot();
+
+        // 2. WINDOW MANAGER SYSTEM
+        let zIndexCounter = 10;
+
+        function openWindow(title, contentHTML, type = 'html') {
+            const id = 'win-' + Date.now();
+            const win = document.createElement('div');
+            win.className = 'window';
+            win.id = id;
+            win.style.zIndex = ++zIndexCounter;
+            
+            // Random position slightly
+            win.style.top = (50 + Math.random() * 50) + 'px';
+            win.style.left = (100 + Math.random() * 50) + 'px';
+
+            win.innerHTML = `
+                <div class="window-header" onmousedown="startDrag(event, '${id}')">
+                    <span class="window-title">${title}</span>
+                    <div class="window-controls">
+                        <span class="btn-min" onclick="minimize('${id}')"></span>
+                        <span class="btn-max"></span>
+                        <span class="btn-close" onclick="closeWindow('${id}')"></span>
+                    </div>
+                </div>
+                <div class="window-content" id="content-${id}"></div>
+            `;
+
+            document.getElementById('window-area').appendChild(win);
+            
+            // Bring to front on click
+            win.addEventListener('mousedown', () => {
+                win.style.zIndex = ++zIndexCounter;
+            });
+
+            const contentArea = document.getElementById(`content-${id}`);
+            
+            if (type === 'terminal') {
+                initTerminal(contentArea);
+            } else if (type === 'matrix') {
+                initMatrix(contentArea);
+            } else if (type === 'sysmon') {
+                initSysMon(contentArea);
+            } else {
+                contentArea.innerHTML = contentHTML;
+            }
+        }
+
+        function closeWindow(id) {
+            document.getElementById(id).remove();
+        }
+
+        function minimize(id) {
+            const win = document.getElementById(id);
+            win.style.display = 'none';
+            // In a real OS, this would go to taskbar
+        }
+
+        // 3. DRAG AND DROP LOGIC
+        let isDragging = false;
+        let dragOffsetX, dragOffsetY;
+        let currentWindow = null;
+
+        function startDrag(e, id) {
+            isDragging = true;
+            currentWindow = document.getElementById(id);
+            const rect = currentWindow.getBoundingClientRect();
+            dragOffsetX = e.clientX - rect.left;
+            dragOffsetY = e.clientY - rect.top;
+        }
+
+        window.addEventListener('mousemove', (e) => {
+            if (isDragging && currentWindow) {
+                currentWindow.style.left = (e.clientX - dragOffsetX) + 'px';
+                currentWindow.style.top = (e.clientY - dragOffsetY) + 'px';
+            }
+        });
+
+        window.addEventListener('mouseup', () => {
+            isDragging = false;
+            currentWindow = null;
+        });
+
+        // 4. TERMINAL LOGIC & COMMANDS
+        function openTerminal() {
+            openWindow('root@kali:~', '', 'terminal');
+        }
+
+        function initTerminal(container) {
+            container.style.backgroundColor = '#0c0c0c';
+            container.innerHTML = `
+                <div class="terminal-output">
+                    <div>Kali GNU/Linux Rolling [Version 2025.1]</div>
+                    <div>(c) 2025 Kali Linux. Educational Dummy OS.</div>
+                    <br>
+                    <div>Type <span style="color:yellow">'help'</span> to see available commands.</div>
+                    <br>
+                </div>
+                <div class="input-line">
+                    <span class="prompt">root@kali</span>:<span class="path">~</span># 
+                    <input type="text" class="cmd-input" autocomplete="off" autofocus>
+                </div>
+            `;
+
+            const input = container.querySelector('.cmd-input');
+            const output = container.querySelector('.terminal-output');
+
+            input.addEventListener('keydown', function(e) {
+                if (e.key === 'Enter') {
+                    const cmd = this.value.trim();
+                    processCommand(cmd, output);
+                    this.value = '';
+                    // Scroll to bottom
+                    container.scrollTop = container.scrollHeight;
+                }
+            });
+            
+            // Keep focus
+            container.addEventListener('click', () => input.focus());
+        }
+
+        function processCommand(cmd, outputDiv) {
+            // Echo command
+            outputDiv.innerHTML += `<div><span class="prompt">root@kali</span>:<span class="path">~</span># ${cmd}</div>`;
+            
+            const args = cmd.split(' ');
+            const command = args[0].toLowerCase();
+
+            let response = '';
+
+            switch(command) {
+                case 'help':
+                    response = `
+                        <div style="color:#ccc">
+                        Available Commands:<br>
+                        &nbsp;&nbsp;<b style="color:#fff">nmap [ip]</b> &nbsp; - Simulate Network Scan<br>
+                        &nbsp;&nbsp;<b style="color:#fff">ls</b> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; - List Directory<br>
+                        &nbsp;&nbsp;<b style="color:#fff">whoami</b> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; - Current User<br>
+                        &nbsp;&nbsp;<b style="color:#fff">matrix</b> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; - Enter the matrix<br>
+                        &nbsp;&nbsp;<b style="color:#fff">clear</b> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; - Clear screen<br>
+                        &nbsp;&nbsp;<b style="color:#fff">learn</b> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; - Educational Info about OS<br>
+                        </div>
+                    `;
+                    break;
+                case 'ls':
+                    response = 'Desktop&nbsp;&nbsp;Downloads&nbsp;&nbsp;Documents&nbsp;&nbsp;Music&nbsp;&nbsp;Pictures&nbsp;&nbsp;Public&nbsp;&nbsp;Templates&nbsp;&nbsp;Videos&nbsp;&nbsp;hack_tool.py';
+                    break;
+                case 'whoami':
+                    response = 'root';
+                    break;
+                case 'clear':
+                    outputDiv.innerHTML = '';
+                    return;
+                case 'nmap':
+                    response = `Starting Nmap 7.94 ( https://nmap.org ) at 2025-12-19...<br>
+                                Nmap scan report for ${args[1] || '192.168.1.1'}<br>
+                                Host is up (0.0023s latency).<br><br>
+                                PORT     STATE SERVICE<br>
+                                21/tcp   open  ftp<br>
+                                22/tcp   open  ssh<br>
+                                80/tcp   open  http<br>
+                                443/tcp  open  https<br>
+                                3306/tcp open  mysql<br><br>
+                                Nmap done: 1 IP address (1 host up) scanned in 1.45 seconds`;
+                    break;
+                case 'learn':
+                    response = `
+                        <strong style="color:var(--accent)">EDUCATIONAL MODULE: OPERATING SYSTEMS</strong><br><br>
+                        1. <strong>Kernel:</strong> The core that manages CPU, Memory, and Devices.<br>
+                        2. <strong>Shell:</strong> The command line interface (what you are using now) that sends commands to the kernel.<br>
+                        3. <strong>File System:</strong> How data is stored (e.g., ext4, ntfs). Linux uses a Tree structure starting at '/'.<br>
+                        4. <strong>Permissions:</strong> Linux relies heavily on 'rwx' (Read, Write, Execute) permissions for security.<br>
+                    `;
+                    break;
+                case 'matrix':
+                    openMatrix();
+                    response = "Opening Matrix Interface...";
+                    break;
+                case '':
+                    break;
+                default:
+                    response = `bash: ${command}: command not found`;
+            }
+
+            if(response) {
+                outputDiv.innerHTML += `<div class="terminal-text">${response}</div>`;
+            }
+        }
+
+        // 5. APPS
+        function openBrowser() {
+            openWindow('Firefox ESR', '<div style="background:#fff;height:100%;color:#000;padding:20px;text-align:center;"><h2>Unable to connect to internet</h2><p>This is a dummy environment.</p></div>');
+        }
+
+        function openSysMon() {
+            openWindow('Task Manager', '', 'sysmon');
+        }
+
+        function initSysMon(container) {
+            container.innerHTML = `<div id="sysmon-content" style="font-family:monospace;">Initializing...</div>`;
+            const el = container.querySelector('#sysmon-content');
+            
+            setInterval(() => {
+                if(!document.contains(el)) return;
+                let cpu = Math.floor(Math.random() * 30) + 1;
+                let ram = Math.floor(Math.random() * 200) + 1200;
+                let tasks = [
+                    {name: 'systemd', cpu: 0.1, mem: '4.2MB'},
+                    {name: 'Xorg', cpu: 1.2, mem: '45.1MB'},
+                    {name: 'gnome-shell', cpu: cpu, mem: ram+'MB'},
+                    {name: 'terminal', cpu: 0.5, mem: '12.4MB'},
+                    {name: 'kworker', cpu: 0.0, mem: '0.0MB'}
+                ];
+                
+                let html = `<table style="width:100%; text-align:left;"><tr><th>NAME</th><th>CPU%</th><th>MEM</th></tr>`;
+                tasks.forEach(t => {
+                    html += `<tr><td>${t.name}</td><td>${t.cpu}%</td><td>${t.mem}</td></tr>`;
+                });
+                html += `</table>`;
+                el.innerHTML = html;
+            }, 1000);
+        }
+
+        // 6. MATRIX EFFECT
+        function openMatrix() {
+            openWindow('The Matrix', '', 'matrix');
+        }
+
+        function initMatrix(container) {
+            container.style.padding = '0';
+            const canvas = document.createElement('canvas');
+            container.appendChild(canvas);
+            const ctx = canvas.getContext('2d');
+
+            canvas.width = container.clientWidth;
+            canvas.height = container.clientHeight;
+
+            const katakana = 'アァカサタナハマヤャラワガザダバパイィキシチニヒミリヂビピウゥクスツヌフムユュルグズブヅプエェケセテネヘメレゲゼデベペオォコソトノホモヨョロヲゴゾドボポ1234567890';
+            const latin = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+            const nums = '0123456789';
+            const alphabet = katakana + latin + nums;
+
+            const fontSize = 16;
+            const columns = canvas.width/fontSize;
+
+            const rainDrops = [];
+            for( let x = 0; x < columns; x++ ) {
+                rainDrops[x] = 1;
+            }
+
+            const draw = () => {
+                // Resize check
+                if(canvas.width !== container.clientWidth || canvas.height !== container.clientHeight){
+                     canvas.width = container.clientWidth;
+                     canvas.height = container.clientHeight;
+                }
+
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.05)';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+                ctx.fillStyle = '#0F0';
+                ctx.font = fontSize + 'px monospace';
+
+                for(let i = 0; i < rainDrops.length; i++) {
+                    const text = alphabet.charAt(Math.floor(Math.random() * alphabet.length));
+                    ctx.fillText(text, i*fontSize, rainDrops[i]*fontSize);
+
+                    if(rainDrops[i]*fontSize > canvas.height && Math.random() > 0.975){
+                        rainDrops[i] = 0;
+                    }
+                    rainDrops[i]++;
+                }
+            };
+
+            const interval = setInterval(draw, 30);
+            
+            // Stop when window closed
+            const observer = new MutationObserver((mutations) => {
+                if(!document.contains(container)) {
+                    clearInterval(interval);
+                    observer.disconnect();
+                }
+            });
+            observer.observe(document.body, {childList: true, subtree: true});
+        }
+
+        // 7. UTILITIES
+        function updateClock() {
+            const now = new Date();
+            const timeString = now.toLocaleTimeString();
+            const clock = document.getElementById('clock');
+            if(clock) clock.innerText = timeString;
+            setTimeout(updateClock, 1000);
+        }
+
+    </script>
+</body>
+</html>
